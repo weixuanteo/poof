@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>poof · sticker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 74'%3E%3Cpath d='M28 66 C13 66 6 55 13 44 C4 37 11 22 24 27 C25 12 46 8 51 22 C58 9 80 13 79 29 C95 27 98 47 84 50 C90 62 74 70 66 62 C58 70 34 70 28 66 Z' fill='%23ffffff' stroke='%2329241f' stroke-width='3.2' stroke-linejoin='round'/%3E%3Ccircle cx='36' cy='42' r='3' fill='%2329241f'/%3E%3Ccircle cx='56' cy='42' r='3' fill='%2329241f'/%3E%3Cpath d='M40 52 q6 5 12 0' fill='none' stroke='%2329241f' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='28' cy='49' r='3.5' fill='%23ff9fb6'/%3E%3Ccircle cx='66' cy='49' r='3.5' fill='%23ff9fb6'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --paper: #16181d;          /* flat near-black slate paper stock */
+    --paper-dot: #242833;      /* hard-stop dot color               */
+    --ink: #29241f;            /* warm ink for text ON pastel stickers */
+    --ink-soft: #a3a9b4;       /* soft light text on the dark paper  */
+    --fg: #edeef2;             /* light text on the dark paper       */
+    --card: #232630;           /* dark sticker fill                  */
+    --card-line: rgba(237, 238, 242, 0.38);
+    --white: #ffffff;
+    --pink: #ff9fb6;           /* bubblegum                     */
+    --yellow: #ffd876;         /* butter                        */
+    --mint: #9be3ba;           /* mint                          */
+    --peri: #aab4ff;           /* periwinkle                    */
+    --coral: #ff8f6b;          /* warm coral for errors         */
+    --danger: #e5484d;
+    --shadow: rgba(0, 0, 0, 0.5);       /* flat offset shadow (no blur) */
+    --outline: rgba(41, 36, 31, 1);
+    --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Quicksand", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--fg);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    background-color: var(--paper);
+    /* hard-stop dot grid — flat dots, no color blend */
+    background-image: radial-gradient(var(--paper-dot) 2.2px, transparent 2.4px);
+    background-size: 26px 26px;
+    background-position: 0 0;
+  }
+  ::selection { background: var(--yellow); color: var(--ink); }
+
+  /* everything fits the viewport: header / hero / api / manage as one column */
+  .wrap {
+    position: relative;
+    width: 94vw;
+    margin: 0 auto;
+    padding: 16px 0 12px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* ---------- shared sticker recipe ----------
+     white die-cut border + thin ink outline (via ring) + flat offset shadow.
+     No blur anywhere. */
+  .sticker {
+    border: 5px solid var(--white);
+    border-radius: 20px;
+    background: var(--white);
+    box-shadow: 0 0 0 1.5px var(--outline), 0 4px 0 var(--shadow);
+  }
+
+  /* ---------- Dropzone: the hero sticker slot ---------- */
+  .dropzone {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 240px;
+    padding: 40px 30px;
+    text-align: center;
+    cursor: pointer;
+    background: var(--card);
+    border: 4px dashed var(--card-line);
+    border-radius: 26px;
+    box-shadow: 0 5px 0 var(--shadow);
+    transform: rotate(-0.5deg);
+    transition: transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+    outline: none;
+  }
+  .dropzone:hover { transform: rotate(0deg); border-color: var(--fg); }
+  .dropzone:focus-visible {
+    transform: rotate(0deg);
+    border-color: var(--fg);
+    box-shadow: 0 5px 0 var(--shadow), 0 0 0 5px var(--peri);
+  }
+  .dropzone.drag {
+    border-style: solid;
+    border-color: var(--white);
+    background: var(--mint);
+    transform: rotate(0deg) scale(1.006);
+    box-shadow: 0 8px 0 var(--shadow);
+  }
+  .dropzone.drag .dz-title,
+  .dropzone.drag .dz-sub { color: var(--ink); }
+  .dz-icon {
+    width: 96px;
+    height: 78px;
+    margin: 0 auto 22px;
+    display: block;
+    transform: rotate(3deg);
+    filter: drop-shadow(0 3px 0 var(--shadow));
+    transition: transform .22s ease;
+  }
+  .dropzone:hover .dz-icon { transform: rotate(0deg); }
+  .dropzone.drag .dz-icon { transform: translateY(-6px) rotate(0deg) scale(1.08); }
+  .dz-title {
+    font-size: clamp(30px, 3.4vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .dz-sub {
+    margin-top: 10px;
+    color: var(--ink-soft);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .dz-sub em {
+    font-style: normal;
+    color: var(--ink);
+    background: var(--yellow);
+    box-shadow: 0 0 0 1.5px var(--outline);
+    padding: 1px 7px;
+    border-radius: 6px;
+    display: inline-block;
+    transform: rotate(-1.5deg);
+  }
+  .dz-actions {
+    margin-top: 30px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* ---------- TTL notice: luggage tag ---------- */
+  .ttl-wrap { text-align: center; position: relative; z-index: 1; }
+  .ttl-note {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin: 14px auto 0;
+    padding: 9px 18px 9px 30px;
+    background: var(--yellow);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    border: 4px solid var(--white);
+    border-radius: 7px 16px 16px 7px;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 3px 0 var(--shadow);
+    transform: rotate(2.5deg);
+    transition: transform .2s ease;
+  }
+  .ttl-note:hover { transform: rotate(0deg); }
+  .ttl-note::before {   /* punched hole */
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: 0 0 0 1.5px var(--outline);
+  }
+  .ttl-note .hourglass { font-size: 15px; line-height: 1; }
+  .ttl-note b { color: var(--ink); font-weight: 800; }
+
+  /* ---------- Buttons ---------- */
+  button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 17px;
+    border: 3px solid var(--white);
+    border-radius: 13px;
+    background: var(--white);
+    color: var(--ink);
+    font-weight: 800;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 3px 0 var(--shadow);
+    transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 1.5px var(--outline), 0 5px 0 var(--shadow);
+  }
+  .btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 1.5px var(--outline), 0 1px 0 var(--shadow);
+  }
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 3px 0 var(--shadow), 0 0 0 5px var(--peri);
+  }
+  .btn svg { width: 16px; height: 16px; }
+  .btn.primary { background: var(--pink); }
+  .btn.sm { padding: 7px 12px; font-size: 13px; border-radius: 11px; }
+  /* ghost = no sticker chrome (used by "Drop another") */
+  .btn.ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    box-shadow: none;
+    font-weight: 700;
+  }
+  .btn.ghost:hover {
+    transform: translateY(-1px);
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: 0 0 0 1.5px var(--outline), 0 3px 0 var(--shadow);
+  }
+  .btn.ghost:active { transform: translateY(1px); box-shadow: none; }
+
+  /* ---------- shared card ---------- */
+  .card {
+    position: relative;
+    z-index: 1;
+    background: var(--card);
+    border: 5px solid var(--white);
+    border-radius: 20px;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 4px 0 var(--shadow);
+    transition: transform .2s ease;
+  }
+  .hidden { display: none !important; }
+
+  /* washi-tape strip decoration on cards */
+  .card::before, .dropzone::after {
+    content: "";
+    position: absolute;
+    width: 92px;
+    height: 26px;
+    top: -16px;
+    left: 26px;
+    background: rgba(170, 180, 255, 0.72);   /* flat translucent-look, no blur */
+    box-shadow: 0 0 0 1px rgba(41, 36, 31, 0.12);
+    transform: rotate(-5deg);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .dropzone::after { background: rgba(255, 216, 118, 0.72); left: auto; right: 30px; top: auto; bottom: -14px; transform: rotate(4deg); }
+
+  /* ---------- Progress ---------- */
+  .progress-card { padding: 24px; margin-top: 26px; transform: rotate(-1.2deg); }
+  .progress-card:hover { transform: rotate(0deg); }
+  .progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-weight: 800;
+    margin-bottom: 14px;
+  }
+  .progress-head .pct { font-variant-numeric: tabular-nums; color: var(--fg); }
+  .bar {
+    height: 16px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 3px solid var(--white);
+    box-shadow: 0 0 0 1.5px var(--outline);
+    overflow: hidden;
+  }
+  .bar > span {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--pink);     /* flat solid fill */
+    transition: width .18s ease;
+  }
+  .bar.indeterminate > span {
+    width: 40% !important;
+    animation: slide 1.1s ease-in-out infinite;
+  }
+  @keyframes slide {
+    0% { transform: translateX(-120%); }
+    100% { transform: translateX(320%); }
+  }
+  .progress-sub { margin-top: 12px; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+
+  /* ---------- Success ---------- */
+  .success-card { padding: 26px; margin-top: 26px; overflow: hidden; transform: rotate(1deg); }
+  .success-card:hover { transform: rotate(0deg); }
+  .success-top {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 20px;
+  }
+  .success-badge {
+    width: 46px; height: 46px;
+    flex: 0 0 46px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--mint);
+    color: var(--ink);
+    border: 3px solid var(--white);
+    box-shadow: 0 0 0 1.5px var(--outline), 0 3px 0 var(--shadow);
+    transform: rotate(-6deg);
+  }
+  .success-badge svg { width: 22px; height: 22px; }
+  .success-title { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+  .success-title small { display: block; font-weight: 600; font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .url-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  /* label-maker embossed strip */
+  .url-link {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    background: #101216;
+    color: #fff;
+    border: 3px solid var(--white);
+    border-radius: 9px;
+    box-shadow: 0 0 0 1.5px var(--outline), inset 0 0 0 1.5px rgba(255,255,255,0.14);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: transform .12s ease;
+  }
+  .url-link:hover { transform: translateY(-1px); }
+  .success-meta {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .success-meta b { color: var(--fg); font-weight: 800; }
+  .success-foot { margin-top: 22px; display: flex; justify-content: flex-end; }
+
+  /* pop-in animation for success */
+  .pop { animation: pop .36s cubic-bezier(.2,.9,.3,1.25); }
+  @keyframes pop {
+    0% { opacity: 0; transform: rotate(1deg) translateY(10px) scale(.96); }
+    100% { opacity: 1; transform: rotate(1deg) translateY(0) scale(1); }
+  }
+
+  /* ---------- Token ---------- */
+  .token-card { padding: 20px 22px; margin-top: 20px; background: var(--peri); color: var(--ink); transform: rotate(1.4deg); }
+  .token-card:hover { transform: rotate(0deg); }
+  .token-card .th { display: flex; align-items: center; gap: 9px; font-weight: 800; margin-bottom: 6px; font-size: 15px; }
+  .token-card .th svg { width: 18px; height: 18px; color: var(--ink); }
+  .token-card p { margin: 0 0 14px; color: var(--ink); font-size: 13.5px; font-weight: 600; }
+  .token-row { display: flex; gap: 10px; }
+  input[type="text"], input[type="password"] {
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 11px 13px;
+    border: 3px solid var(--white);
+    border-radius: 11px;
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: 0 0 0 1.5px var(--outline);
+    flex: 1;
+    min-width: 0;
+  }
+  input:focus { outline: none; box-shadow: 0 0 0 1.5px var(--outline), 0 0 0 4px var(--yellow); }
+
+  /* ---------- Inline error banner ---------- */
+  .banner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 14px 16px;
+    margin-top: 20px;
+    background: var(--coral);
+    color: var(--ink);
+    border: 4px solid var(--white);
+    border-radius: 16px;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 4px 0 var(--shadow);
+    font-size: 14px;
+    font-weight: 600;
+    transform: rotate(-1.4deg);
+  }
+  .banner svg { width: 19px; height: 19px; flex: 0 0 19px; margin-top: 1px; }
+  .banner .msg { flex: 1; min-width: 0; word-break: break-word; }
+  .banner .msg b { display: block; color: var(--ink); font-weight: 800; }
+  .banner .x {
+    background: none; border: none; color: inherit; cursor: pointer;
+    padding: 2px; border-radius: 6px; line-height: 0; opacity: .85;
+  }
+  .banner .x:hover { opacity: 1; background: rgba(41, 36, 31, 0.12); }
+
+  /* ---------- API section ---------- */
+  section.api {
+    margin-top: 14px;
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 860px;
+    margin-inline: auto;
+  }
+  details.api-box {
+    background: var(--card);
+    border: 5px solid var(--white);
+    border-radius: 20px;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 4px 0 var(--shadow);
+    overflow: hidden;
+    transform: rotate(-0.8deg);
+    transition: transform .2s ease;
+  }
+  details.api-box[open], details.api-box:hover { transform: rotate(0deg); }
+  details.api-box > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 16px 18px;
+    display: flex; align-items: center; gap: 11px;
+    font-weight: 800; font-size: 14.5px;
+    user-select: none;
+  }
+  details.api-box > summary::-webkit-details-marker { display: none; }
+  .summary-chev {
+    margin-left: auto;
+    transition: transform .2s ease;
+    color: var(--ink-soft);
+    display: inline-flex;
+  }
+  .summary-chev svg { width: 18px; height: 18px; }
+  details.api-box[open] .summary-chev { transform: rotate(180deg); }
+  .api-tag {
+    font-size: 11px; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: var(--mint);
+    padding: 3px 9px; border-radius: 999px;
+    border: 2px solid var(--white);
+    box-shadow: 0 0 0 1.4px var(--outline);
+  }
+  .api-body { padding: 0 18px 20px; }
+  .api-body p { margin: 0 0 14px; color: var(--ink-soft); font-size: 13.5px; font-weight: 600; }
+  .api-body code {
+    font-family: var(--mono);
+    background: var(--paper);
+    padding: 1px 5px;
+    border-radius: 5px;
+    box-shadow: 0 0 0 1.3px var(--outline);
+    font-size: 12.5px;
+  }
+  .code-row { display: flex; align-items: stretch; gap: 10px; }
+  pre.code {
+    flex: 1; min-width: 0;
+    margin: 0;
+    padding: 14px 15px;
+    background: #101216;
+    color: #f4f1ec;
+    border: 3px solid var(--white);
+    border-radius: 11px;
+    box-shadow: 0 0 0 1.5px var(--outline);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  pre.code .flag { color: var(--mint); }
+
+  /* toast for copy feedback — a little sticker pill */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(20px) rotate(-2deg);
+    background: var(--ink);
+    color: #fff;
+    padding: 11px 18px;
+    border: 3px solid var(--white);
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 800;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 4px 0 var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 50;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast svg { width: 15px; height: 15px; color: var(--mint); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0) rotate(-2deg); }
+
+  /* transient cards float over the hero so the page never grows past the viewport */
+  .progress-card, .success-card, .token-card {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    width: min(560px, 92vw);
+    z-index: 30;
+  }
+  #bannerMount {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(560px, 92vw);
+    z-index: 40;
+  }
+  .banner { margin-top: 0; }
+
+  @media (max-width: 520px) {
+    .wrap { width: 94vw; padding: 12px 0 10px; }
+    .dropzone { padding: 28px 16px; min-height: 220px; }
+    .dz-icon { width: 78px; height: 64px; margin-bottom: 16px; }
+    .dz-title { font-size: 25px; }
+    .dz-sub { font-size: 14.5px; }
+    .success-meta { gap: 12px; }
+    .card::before, .dropzone::after { display: none; }
+  }
+
+  @media (max-height: 720px) {
+    .dz-icon { width: 68px; height: 55px; margin-bottom: 12px; }
+    .dz-title { font-size: 26px; }
+    .dz-actions { margin-top: 16px; }
+    .ttl-note { margin-top: 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Dropzone -->
+    <div id="dropzone" class="dropzone" tabindex="0" role="button"
+         aria-label="Drop a folder, .zip, or .html file here, or press Enter to browse files">
+      <svg class="dz-icon" viewBox="0 0 96 78" aria-hidden="true">
+        <path d="M8 22 a6 6 0 0 1 6-6 h20 l7 8 h39 a6 6 0 0 1 6 6 v36 a6 6 0 0 1-6 6 H14 a6 6 0 0 1-6-6 Z"
+              fill="#aab4ff" stroke="#29241f" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M8 34 h82" fill="none" stroke="#29241f" stroke-width="3" stroke-linecap="round"/>
+        <path d="M40 3v11" fill="none" stroke="#29241f" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M34 9l6-6 6 6" fill="none" stroke="#29241f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="dz-title">Drop a folder, a <b>.zip</b> or <b>.html</b> file</div>
+      <div class="dz-sub">Get a link. <em>Poof</em> — it's live.</div>
+      <div class="dz-actions">
+        <button type="button" class="btn primary" id="pickFile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/></svg>
+          Choose file
+        </button>
+        <button type="button" class="btn" id="pickFolder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2z"/></svg>
+          Choose folder
+        </button>
+      </div>
+      <!-- hidden inputs -->
+      <input type="file" id="fileInput" accept=".zip,.html,.htm,application/zip,text/html" class="hidden" />
+      <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden" />
+    </div>
+
+    <!-- TTL notice (populated from /api/config) -->
+    <div class="ttl-wrap"><div id="ttlNote"></div></div>
+
+    <!-- Progress -->
+    <div id="progress" class="card progress-card hidden" aria-live="polite">
+      <div class="progress-head">
+        <span id="progressLabel">Uploading…</span>
+        <span class="pct" id="progressPct">0%</span>
+      </div>
+      <div class="bar" id="progressBar"><span></span></div>
+      <div class="progress-sub" id="progressSub"></div>
+    </div>
+
+    <!-- Success -->
+    <div id="success" class="card success-card hidden" aria-live="polite"></div>
+
+    <!-- Token prompt -->
+    <div id="tokenCard" class="card token-card hidden">
+      <div class="th">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        This server requires an upload token
+      </div>
+      <p>Paste your token to continue. It'll be saved in this browser for next time.</p>
+      <div class="token-row">
+        <input type="password" id="tokenInput" placeholder="upload token" autocomplete="off" spellcheck="false" />
+        <button type="button" class="btn primary" id="tokenSave">Save &amp; retry</button>
+      </div>
+    </div>
+
+    <!-- Error banner mount -->
+    <div id="bannerMount"></div>
+
+    <!-- API endpoints stay available; this UI section is retired but the
+         #curlCode/#copyCurl nodes must exist for the boot script. -->
+    <section class="api hidden">
+      <details class="api-box">
+        <summary>
+          <span class="api-tag">API</span>
+          <span>Upload from an agent or the CLI</span>
+          <span class="summary-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+        </summary>
+        <div class="api-body">
+          <p>POST a zip straight to <code>/api/upload</code>. Response is JSON with the live <code>url</code>.</p>
+          <div class="code-row">
+            <pre class="code" id="curlCode"></pre>
+            <button type="button" class="btn sm" id="copyCurl" aria-label="Copy curl command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy
+            </button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const ORIGIN = location.origin;
+  const TOKEN_KEY = "poof.token";
+
+  // ---------- element refs ----------
+  const $ = (id) => document.getElementById(id);
+  const dropzone = $("dropzone");
+  const fileInput = $("fileInput");
+  const folderInput = $("folderInput");
+  const progress = $("progress");
+  const progressBar = $("progressBar");
+  const progressPct = $("progressPct");
+  const progressLabel = $("progressLabel");
+  const progressSub = $("progressSub");
+  const success = $("success");
+  const tokenCard = $("tokenCard");
+  const tokenInput = $("tokenInput");
+  const bannerMount = $("bannerMount");
+  const ttlNote = $("ttlNote");
+  const toast = $("toast");
+
+  let getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
+  let setToken = (t) => { try { localStorage.setItem(TOKEN_KEY, t); } catch {} };
+
+  // Holds the last attempted upload so we can retry after a token is supplied.
+  let pendingUpload = null;
+
+  // ---------- helpers ----------
+  function humanSize(bytes) {
+    if (bytes == null || isNaN(bytes)) return "—";
+    if (bytes < 1024) return bytes + " B";
+    const units = ["KB", "MB", "GB", "TB"];
+    let v = bytes / 1024, i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (v >= 10 || Number.isInteger(v) ? Math.round(v) : v.toFixed(1)) + " " + units[i];
+  }
+
+  function pluralize(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function showToast(msg, ok = true) {
+    const icon = ok
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+      : '';
+    toast.innerHTML = icon + "<span>" + escapeHtml(msg) + "</span>";
+    toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove("show"), 1900);
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    // execCommand fallback
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---------- error banner ----------
+  function showError(title, detail) {
+    bannerMount.innerHTML = "";
+    const el = document.createElement("div");
+    el.className = "banner";
+    el.setAttribute("role", "alert");
+    el.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>' +
+      '<div class="msg"><b>' + escapeHtml(title) + "</b>" + (detail ? escapeHtml(detail) : "") + "</div>" +
+      '<button class="x" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+    el.querySelector(".x").addEventListener("click", () => el.remove());
+    bannerMount.appendChild(el);
+  }
+  function clearError() { bannerMount.innerHTML = ""; }
+
+  // ---------- view state ----------
+  function resetView() {
+    progress.classList.add("hidden");
+    success.classList.add("hidden");
+    success.innerHTML = "";
+    clearError();
+    dropzone.classList.remove("hidden");
+  }
+
+  function showProgress(label, indeterminate) {
+    clearError();
+    success.classList.add("hidden");
+    progress.classList.remove("hidden");
+    progressLabel.textContent = label;
+    progressBar.classList.toggle("indeterminate", !!indeterminate);
+    setProgress(indeterminate ? null : 0);
+    progressSub.textContent = "";
+  }
+
+  function setProgress(pct) {
+    const span = progressBar.firstElementChild;
+    if (pct == null) { progressPct.textContent = ""; return; }
+    span.style.width = pct + "%";
+    progressPct.textContent = pct + "%";
+  }
+
+  // ---------- success card ----------
+  function showSuccess(data) {
+    progress.classList.add("hidden");
+    tokenCard.classList.add("hidden");
+    clearError();
+    const url = data.url || (ORIGIN + "/" + (data.id || "") + "/");
+    success.innerHTML =
+      '<div class="success-top">' +
+        '<div class="success-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>' +
+        '<div><div class="success-title">Poof — your site is live!' +
+          '<small>' + pluralize(data.files || 0, "file") + " · " + humanSize(data.bytes) +
+          (data.expiresAt ? " · expires " + escapeHtml(relTimeFuture(data.expiresAt)) : "") + "</small></div></div>" +
+      "</div>" +
+      '<div class="url-row">' +
+        '<a class="url-link" id="successUrl" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(url) + "</a>" +
+        '<button type="button" class="btn" id="copyUrl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>' +
+      "</div>" +
+      '<div class="success-foot">' +
+        '<button type="button" class="btn ghost" id="dropAnother"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Drop another</button>' +
+      "</div>";
+    success.classList.remove("hidden", "pop");
+    void success.offsetWidth; // reflow to restart animation
+    success.classList.add("pop");
+
+    $("copyUrl").addEventListener("click", async () => {
+      const ok = await copyText(url);
+      showToast(ok ? "Link copied!" : "Copy failed", ok);
+    });
+    $("dropAnother").addEventListener("click", () => { resetView(); dropzone.focus(); });
+  }
+
+  function relTimeFuture(iso) {
+    const t = new Date(iso).getTime();
+    if (isNaN(t)) return "";
+    const secs = (t - Date.now()) / 1000;
+    if (secs <= 0) return "soon";
+    const hrs = secs / 3600;
+    if (hrs < 1) return "in " + Math.max(1, Math.round(secs / 60)) + "m";
+    if (hrs < 48) return "in " + Math.round(hrs) + "h";
+    return "in " + Math.round(hrs / 24) + "d";
+  }
+
+  // ---------- folder traversal ----------
+  // Recursively walk a DataTransfer entry, collecting {file, path} pairs.
+  function readEntries(dirReader) {
+    return new Promise((resolve, reject) => {
+      dirReader.readEntries(resolve, reject);
+    });
+  }
+
+  async function walkEntry(entry, prefix, out) {
+    if (!entry) return;
+    const name = entry.name;
+    if (name && name.startsWith(".")) return; // skip dotfiles/dirs like .DS_Store, .git
+    if (entry.isFile) {
+      const file = await new Promise((res, rej) => entry.file(res, rej));
+      out.push({ file, path: prefix ? prefix + "/" + name : name });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const childPrefix = prefix ? prefix + "/" + name : name;
+      // readEntries must be called repeatedly until it returns an empty array.
+      while (true) {
+        const batch = await readEntries(reader);
+        if (!batch.length) break;
+        for (const child of batch) await walkEntry(child, childPrefix, out);
+      }
+    }
+  }
+
+  // ---------- drop handling ----------
+  async function handleDrop(dt) {
+    const items = dt.items;
+    // Prefer entry API (supports folders). Fall back to flat file list.
+    let entries = [];
+    if (items && items.length && typeof items[0].webkitGetAsEntry === "function") {
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.kind !== "file") continue;
+        const entry = it.webkitGetAsEntry();
+        if (entry) entries.push(entry);
+      }
+    }
+
+    if (entries.length) {
+      // Is it a single file (zip/html) or a folder-ish drop?
+      const collected = [];
+      showProgress("Reading files…", true);
+      try {
+        for (const e of entries) await walkEntry(e, "", collected);
+      } catch (err) {
+        resetView();
+        showError("Couldn't read the dropped files", "Try the Choose file / Choose folder buttons instead.");
+        return;
+      }
+      if (!collected.length) { resetView(); showError("Nothing to upload", "The drop was empty (or only hidden files)."); return; }
+
+      // A single non-directory file dropped: treat zip/html as the "file" field.
+      const onlyOne = entries.length === 1 && entries[0].isFile && collected.length === 1;
+      if (onlyOne) {
+        routeSingleFile(collected[0].file);
+      } else {
+        uploadFolder(collected);
+      }
+    } else if (dt.files && dt.files.length) {
+      // No entry API — flat files only (can't get folder structure).
+      if (dt.files.length === 1) routeSingleFile(dt.files[0]);
+      else uploadFlatFiles(Array.from(dt.files));
+    } else {
+      showError("Unsupported drop", "Drop a folder, a .zip, or an .html file.");
+    }
+  }
+
+  // route a single File to the right upload mode
+  function routeSingleFile(file) {
+    const name = (file.name || "").toLowerCase();
+    if (name.endsWith(".zip") || file.type === "application/zip" || file.type === "application/x-zip-compressed") {
+      uploadSingle(file, "zip");
+    } else if (name.endsWith(".html") || name.endsWith(".htm") || file.type === "text/html") {
+      uploadSingle(file, "html");
+    } else {
+      // Unknown single file — let the server decide via multipart "file".
+      uploadSingle(file, "file");
+    }
+  }
+
+  // flat multiple files (drag without folder support) → treat as a folder of files
+  function uploadFlatFiles(files) {
+    const collected = files
+      .filter((f) => !(f.name || "").startsWith("."))
+      .map((f) => ({ file: f, path: f.name }));
+    if (!collected.length) { showError("Nothing to upload", "Only hidden files were selected."); return; }
+    uploadFolder(collected);
+  }
+
+  // ---------- build + send ----------
+  function uploadSingle(file, kind) {
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    const label = kind === "html" ? "Uploading page…" : kind === "zip" ? "Uploading zip…" : "Uploading…";
+    send(fd, label, { files: 1, bytes: file.size });
+  }
+
+  function uploadFolder(collected) {
+    const fd = new FormData();
+    let bytes = 0;
+    for (const { file, path } of collected) {
+      // relative path becomes the multipart part filename
+      fd.append("files", file, path);
+      bytes += file.size || 0;
+    }
+    send(fd, "Uploading " + pluralize(collected.length, "file") + "…", { files: collected.length, bytes });
+  }
+
+  function send(formData, label, hint) {
+    pendingUpload = { formData, label, hint };
+    doSend();
+  }
+
+  function doSend() {
+    if (!pendingUpload) return;
+    const { formData, label, hint } = pendingUpload;
+    showProgress(label, false);
+    if (hint) progressSub.textContent = pluralize(hint.files, "file") + " · " + humanSize(hint.bytes);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", ORIGIN + "/api/upload");
+    const tok = getToken();
+    if (tok) xhr.setRequestHeader("Authorization", "Bearer " + tok);
+
+    xhr.upload.addEventListener("progress", (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        setProgress(Math.min(99, pct));
+        if (pct >= 100) { progressLabel.textContent = "Processing…"; progressBar.classList.add("indeterminate"); }
+      }
+    });
+
+    xhr.addEventListener("load", () => {
+      let body = null;
+      try { body = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status === 201) {
+        setProgress(100);
+        tokenCard.classList.add("hidden");
+        pendingUpload = null;
+        showSuccess(body || {});
+        return;
+      }
+      if (xhr.status === 401) {
+        // reveal token field & keep pendingUpload for retry
+        progress.classList.add("hidden");
+        revealTokenPrompt();
+        return;
+      }
+      handleHttpError(xhr.status, body);
+    });
+
+    xhr.addEventListener("error", () => {
+      progress.classList.add("hidden");
+      showError("Network error", "Couldn't reach the server. Check your connection and try again.");
+    });
+    xhr.addEventListener("abort", () => { progress.classList.add("hidden"); });
+
+    xhr.send(formData);
+  }
+
+  function handleHttpError(status, body) {
+    progress.classList.add("hidden");
+    pendingUpload = null;
+    const serverMsg = body && body.error ? body.error : null;
+    const titles = {
+      400: "Upload rejected",
+      413: "Too large",
+      404: "Not found",
+      500: "Server error",
+    };
+    const title = titles[status] || ("Upload failed (" + status + ")");
+    showError(title, serverMsg || defaultErrorDetail(status));
+  }
+
+  function defaultErrorDetail(status) {
+    if (status === 413) return "The upload exceeds the server's size limit.";
+    if (status === 400) return "Unsupported or empty payload. Drop a folder, .zip, or .html.";
+    return "Something went wrong. Please try again.";
+  }
+
+  // ---------- token ----------
+  function revealTokenPrompt() {
+    tokenCard.classList.remove("hidden");
+    tokenInput.value = getToken();
+    tokenInput.focus();
+    tokenCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  $("tokenSave").addEventListener("click", () => {
+    const t = tokenInput.value.trim();
+    if (!t) { tokenInput.focus(); return; }
+    setToken(t);
+    tokenCard.classList.add("hidden");
+    if (pendingUpload) doSend();
+  });
+  tokenInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("tokenSave").click(); });
+
+  // ---------- config / TTL notice ----------
+  function formatDuration(hours) {
+    if (!hours || hours <= 0) return "";
+    // 24 stays "24 hours"; only switch to days at whole multiples of 2+ days (48 → "2 days").
+    if (hours >= 48 && hours % 24 === 0) {
+      return pluralize(hours / 24, "day");
+    }
+    return pluralize(hours, "hour");
+  }
+
+  async function loadConfig() {
+    try {
+      const res = await fetch(ORIGIN + "/api/config", { headers: { "Accept": "application/json" } });
+      if (!res.ok) return;
+      const data = await res.json();
+      const hours = Number(data && data.ttlHours);
+      if (!Number.isFinite(hours) || hours <= 0) return; // 0 / invalid → kept forever → no notice
+      const label = formatDuration(hours);
+      ttlNote.className = "ttl-note";
+      ttlNote.innerHTML =
+        '<span class="hourglass" aria-hidden="true">⏳</span>' +
+        '<span>Sites stay live for <b>' + escapeHtml(label) + '</b>, then — poof, gone.</span>';
+    } catch {
+      // network/parse failure → render nothing (graceful)
+    }
+  }
+
+  // ---------- input pickers ----------
+  $("pickFile").addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
+  $("pickFolder").addEventListener("click", (e) => { e.stopPropagation(); folderInput.click(); });
+
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files && fileInput.files.length) routeSingleFile(fileInput.files[0]);
+    fileInput.value = "";
+  });
+
+  folderInput.addEventListener("change", () => {
+    const files = Array.from(folderInput.files || []);
+    // webkitRelativePath holds the path within the chosen folder.
+    const collected = files
+      .filter((f) => {
+        const rel = f.webkitRelativePath || f.name;
+        // skip any segment that is a dotfile (e.g. .DS_Store, .git/…)
+        return !rel.split("/").some((seg) => seg.startsWith("."));
+      })
+      .map((f) => ({ file: f, path: stripTopDir(f.webkitRelativePath || f.name) }));
+    if (!collected.length) { showError("Nothing to upload", "That folder had no usable files."); }
+    else uploadFolder(collected);
+    folderInput.value = "";
+  });
+
+  // webkitdirectory paths look like "mysite/index.html"; keep the tree but
+  // let the server's single-top-dir unwrap logic handle it. We keep the path
+  // as-is (including the top dir) so relative links resolve; server unwraps.
+  function stripTopDir(rel) {
+    return rel; // preserve structure; server unwraps a lone top-level dir per SPEC
+  }
+
+  // ---------- dropzone activation ----------
+  dropzone.addEventListener("click", (e) => {
+    // clicking the zone (not a button) opens the file picker
+    if (e.target.closest("button")) return;
+    fileInput.click();
+  });
+  dropzone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      if (e.target !== dropzone) return; // let buttons handle their own keys
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+
+  // ---------- drag & drop wiring ----------
+  let dragDepth = 0;
+  function onDragEnter(e) { e.preventDefault(); dragDepth++; dropzone.classList.add("drag"); }
+  function onDragOver(e) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; }
+  function onDragLeave(e) { e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) dropzone.classList.remove("drag"); }
+  function onDrop(e) {
+    e.preventDefault();
+    dragDepth = 0;
+    dropzone.classList.remove("drag");
+    if (e.dataTransfer) handleDrop(e.dataTransfer);
+  }
+  // Attach to whole window so dropping anywhere works, but only highlight the zone.
+  ["dragenter"].forEach((t) => window.addEventListener(t, onDragEnter));
+  ["dragover"].forEach((t) => window.addEventListener(t, onDragOver));
+  ["dragleave"].forEach((t) => window.addEventListener(t, onDragLeave));
+  window.addEventListener("drop", onDrop);
+  // Prevent the browser from navigating when a file is dropped outside the zone.
+  window.addEventListener("dragover", (e) => e.preventDefault());
+
+  // ---------- API / curl section ----------
+  const curlCmd =
+    "curl --data-binary @site.zip \\\n" +
+    "  -H 'Content-Type: application/zip' \\\n" +
+    "  " + ORIGIN + "/api/upload";
+  const curlCode = $("curlCode");
+  curlCode.textContent = curlCmd;
+  $("copyCurl").addEventListener("click", async () => {
+    const ok = await copyText(curlCmd);
+    showToast(ok ? "Command copied!" : "Copy failed");
+  });
+
+  // ---------- init ----------
+  loadConfig();
+
+})();
+</script>
+</body>
+</html>

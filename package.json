@@ -1,0 +1,21 @@
+{
+  "name": "poof",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "poof": "./cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "express": "^5.1.0",
+    "multer": "^2.0.2"
+  }
+}
