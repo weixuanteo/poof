@@ -21,7 +21,7 @@ Install the repository's `poof` command once, then manage the server without
 keeping a terminal open:
 
 ```sh
-pnpm link --global
+pnpm add --global .
 poof start --port 8080
 poof status
 poof restart
