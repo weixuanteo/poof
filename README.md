@@ -7,8 +7,8 @@ Requires Node.js 20 or newer.
 ## Quickstart
 
 ```sh
-npm install
-PORT=8080 npm start
+pnpm install
+PORT=8080 pnpm start
 ```
 
 The default port is 80. On macOS any user may bind it; on Linux either grant the capability once (`sudo setcap 'cap_net_bind_service=+ep' "$(command -v node)"`) or front poof with a reverse proxy. Avoid running the server itself as root — besides the security exposure, a root-created `./data` directory will break later unprivileged runs with `EACCES`.
@@ -21,7 +21,7 @@ Install the repository's `poof` command once, then manage the server without
 keeping a terminal open:
 
 ```sh
-npm link
+pnpm link --global
 poof start --port 8080
 poof status
 poof restart
@@ -36,7 +36,7 @@ environment configuration unless new server options are supplied.
 By default, process state is stored in `~/.poof/server.json` and output is
 appended to `~/.poof/server.log`. Set `POOF_STATE_DIR` to use another directory.
 Only one CLI-managed poof instance is supported per state directory. The
-foreground `npm start` command remains available and is independent of the CLI.
+foreground `pnpm start` command remains available and is independent of the CLI.
 
 ## API
 
@@ -188,11 +188,11 @@ CLI flags override environment variables.
 Flags use a separate value, for example:
 
 ```sh
-npm start -- --port 8080 --host 127.0.0.1 --data-dir /var/lib/poof
+pnpm start -- --port 8080 --host 127.0.0.1 --data-dir /var/lib/poof
 ```
 
 ## Test
 
 ```sh
-npm test
+pnpm test
 ```
