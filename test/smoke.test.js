@@ -6,7 +6,7 @@ import path from "node:path";
 
 import AdmZip from "adm-zip";
 
-import { createApp, resolveConfig, sweepExpired } from "../server.js";
+import { createApp, isExpired, resolveConfig, sweepExpired } from "../server.js";
 
 let baseUrl;
 let dataDir;
@@ -156,6 +156,74 @@ test("expired sites are hidden, swept from disk, and no longer served", async ()
   } finally {
     await close(running.server);
     await fs.rm(expiryDataDir, { recursive: true, force: true });
+  }
+});
+
+test("isExpired treats claimed sites as never expiring", () => {
+  const createdAt = new Date(Date.now() - 60_000).toISOString();
+  assert.equal(isExpired({ createdAt }, 0.001), true);
+  assert.equal(isExpired({ createdAt, claimed: true }, 0.001), false);
+  assert.equal(isExpired({ createdAt }, 0), false);
+});
+
+test("claimed sites survive expiry until unclaimed", async () => {
+  const claimDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "poof-claim-test-"));
+  const ttlHours = 0.001;
+  const running = await listen(createApp({ dataDir: claimDataDir, maxUploadMb: 2, ttlHours }));
+  try {
+    const missing = await fetch(`${running.baseUrl}/api/sites/poof-00000000/claim`, { method: "POST" });
+    assert.equal(missing.status, 404);
+    assert.deepEqual(await missing.json(), { error: "Site not found" });
+
+    const uploadResponse = await fetch(`${running.baseUrl}/api/upload`, {
+      method: "POST",
+      body: zipBuffer({ "index.html": "<h1>claimed</h1>" }),
+      headers: { "content-type": "application/zip" },
+    });
+    assert.equal(uploadResponse.status, 201);
+    const uploaded = await uploadResponse.json();
+    assert.equal(uploaded.claimed, false);
+    const { id } = uploaded;
+
+    const claim = await fetch(`${running.baseUrl}/api/sites/${id}/claim`, { method: "POST" });
+    assert.equal(claim.status, 200);
+    assert.deepEqual(await claim.json(), { id, claimed: true });
+
+    const metadataPath = path.join(claimDataDir, "meta", `${id}.json`);
+    const metadata = JSON.parse(await fs.readFile(metadataPath, "utf8"));
+    assert.equal(metadata.claimed, true);
+    assert.ok(metadata.claimedAt);
+    metadata.createdAt = new Date(Date.now() - 60_000).toISOString();
+    await fs.writeFile(metadataPath, JSON.stringify(metadata));
+
+    const listing = await (await fetch(`${running.baseUrl}/api/sites`)).json();
+    assert.equal(listing.sites.length, 1);
+    assert.equal(listing.sites[0].claimed, true);
+    assert.equal(listing.sites[0].expiresAt, null);
+
+    await sweepExpired({
+      ttlHours,
+      sitesDir: path.join(claimDataDir, "sites"),
+      metaDir: path.join(claimDataDir, "meta"),
+    });
+    assert.equal((await fetch(`${running.baseUrl}/${id}/`)).status, 200);
+
+    const unclaim = await fetch(`${running.baseUrl}/api/sites/${id}/claim`, { method: "DELETE" });
+    assert.equal(unclaim.status, 200);
+    const unclaimed = await unclaim.json();
+    assert.equal(unclaimed.id, id);
+    assert.equal(unclaimed.claimed, false);
+    assert.match(unclaimed.expiresAt, /^\d{4}-\d{2}-\d{2}T/);
+    const rewritten = JSON.parse(await fs.readFile(metadataPath, "utf8"));
+    assert.ok(!("claimed" in rewritten));
+    assert.ok(!("claimedAt" in rewritten));
+
+    assert.deepEqual(await (await fetch(`${running.baseUrl}/api/sites`)).json(), { sites: [] });
+    const missingUnclaim = await fetch(`${running.baseUrl}/api/sites/poof-00000000/claim`, { method: "DELETE" });
+    assert.equal(missingUnclaim.status, 404);
+  } finally {
+    await close(running.server);
+    await fs.rm(claimDataDir, { recursive: true, force: true });
   }
 });
 

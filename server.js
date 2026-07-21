@@ -210,12 +210,12 @@ async function storeUpload(files, config) {
 }
 
 function expiresAt(metadata, ttlHours) {
-  if (ttlHours <= 0) return null;
+  if (metadata.claimed || ttlHours <= 0) return null;
   return new Date(Date.parse(metadata.createdAt) + ttlHours * 3_600_000).toISOString();
 }
 
-function isExpired(metadata, ttlHours, now = Date.now()) {
-  return ttlHours > 0 && Date.parse(metadata.createdAt) + ttlHours * 3_600_000 <= now;
+export function isExpired(metadata, ttlHours, now = Date.now()) {
+  return !metadata.claimed && ttlHours > 0 && Date.parse(metadata.createdAt) + ttlHours * 3_600_000 <= now;
 }
 
 function siteUrl(req, id) {
@@ -379,6 +379,7 @@ export function createApp(options = {}) {
         files: metadata.files,
         bytes: metadata.bytes,
         expiresAt: expiresAt(metadata, config.ttlHours),
+        claimed: false,
       });
     } catch (error) {
       next(error);
@@ -399,6 +400,7 @@ export function createApp(options = {}) {
         ...site,
         url: siteUrl(req, site.id),
         expiresAt: expiresAt(site, config.ttlHours),
+        claimed: !!site.claimed,
       })) });
     } catch (error) {
       next(error);
@@ -417,6 +419,44 @@ export function createApp(options = {}) {
       await fsp.rm(path.join(config.sitesDir, req.params.id), { recursive: true, force: true });
       await fsp.rm(metadataPath, { force: true });
       return res.status(204).end();
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  app.post("/api/sites/:id/claim", auth(config), async (req, res, next) => {
+    try {
+      if (!SITE_ID_RE.test(req.params.id)) return res.status(404).json({ error: "Site not found" });
+      const metadataPath = path.join(config.metaDir, `${req.params.id}.json`);
+      let metadata;
+      try {
+        metadata = JSON.parse(await fsp.readFile(metadataPath, "utf8"));
+      } catch {
+        return res.status(404).json({ error: "Site not found" });
+      }
+      metadata.claimed = true;
+      metadata.claimedAt = new Date().toISOString();
+      await fsp.writeFile(metadataPath, JSON.stringify(metadata));
+      return res.status(200).json({ id: metadata.id, claimed: true });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  app.delete("/api/sites/:id/claim", auth(config), async (req, res, next) => {
+    try {
+      if (!SITE_ID_RE.test(req.params.id)) return res.status(404).json({ error: "Site not found" });
+      const metadataPath = path.join(config.metaDir, `${req.params.id}.json`);
+      let metadata;
+      try {
+        metadata = JSON.parse(await fsp.readFile(metadataPath, "utf8"));
+      } catch {
+        return res.status(404).json({ error: "Site not found" });
+      }
+      delete metadata.claimed;
+      delete metadata.claimedAt;
+      await fsp.writeFile(metadataPath, JSON.stringify(metadata));
+      return res.status(200).json({ id: metadata.id, claimed: false, expiresAt: expiresAt(metadata, config.ttlHours) });
     } catch (error) {
       return next(error);
     }

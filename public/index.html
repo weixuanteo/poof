@@ -209,6 +209,12 @@
   .btn svg { width: 16px; height: 16px; }
   .btn.primary { background: var(--pink); }
   .btn.sm { padding: 7px 12px; font-size: 13px; border-radius: 11px; }
+  .btn:disabled { cursor: default; }
+  .btn:disabled:hover, .btn:disabled:active {
+    transform: none;
+    box-shadow: 0 0 0 1.5px var(--outline), 0 3px 0 var(--shadow);
+  }
+  .btn.claimed { background: var(--mint); }
   /* ghost = no sticker chrome (used by "Drop another") */
   .btn.ghost {
     border-color: transparent;
@@ -351,7 +357,7 @@
     font-weight: 600;
   }
   .success-meta b { color: var(--fg); font-weight: 800; }
-  .success-foot { margin-top: 22px; display: flex; justify-content: flex-end; }
+  .success-foot { margin-top: 22px; display: flex; justify-content: flex-end; gap: 10px; }
 
   /* pop-in animation for success */
   .pop { animation: pop .36s cubic-bezier(.2,.9,.3,1.25); }
@@ -676,7 +682,7 @@
         '<div class="success-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>' +
         '<div><div class="success-title">Poof — your site is live!' +
           '<small>' + pluralize(data.files || 0, "file") + " · " + humanSize(data.bytes) +
-          (data.expiresAt ? " · expires " + escapeHtml(relTimeFuture(data.expiresAt)) : "") + "</small></div></div>" +
+          (data.expiresAt ? ' · <span id="successExpiry">expires ' + escapeHtml(relTimeFuture(data.expiresAt)) + "</span>" : "") + "</small></div></div>" +
       "</div>" +
       '<div class="url-row">' +
         '<a class="url-link" id="successUrl" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(url) + "</a>" +
@@ -684,6 +690,7 @@
       "</div>" +
       '<div class="success-foot">' +
         '<button type="button" class="btn ghost" id="dropAnother"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Drop another</button>' +
+        '<button type="button" class="btn" id="claimSite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>Claim</button>' +
       "</div>";
     success.classList.remove("hidden", "pop");
     void success.offsetWidth; // reflow to restart animation
@@ -694,6 +701,50 @@
       showToast(ok ? "Link copied!" : "Copy failed", ok);
     });
     $("dropAnother").addEventListener("click", () => { resetView(); dropzone.focus(); });
+
+    const claimBtn = $("claimSite");
+    if (data.claimed) markClaimed(claimBtn);
+    else claimBtn.addEventListener("click", () => claimSite(data.id, claimBtn));
+  }
+
+  // ---------- claim ----------
+  function claimSite(id, btn) {
+    if (!id) { showToast("Can't claim: missing site id", false); return; }
+    btn.disabled = true;
+    const headers = { "Accept": "application/json" };
+    const tok = getToken();
+    if (tok) headers["Authorization"] = "Bearer " + tok;
+    fetch(ORIGIN + "/api/sites/" + encodeURIComponent(id) + "/claim", { method: "POST", headers })
+      .then(async (res) => {
+        if (res.status === 401) {
+          btn.disabled = false;
+          showToast("A token is required to claim", false);
+          revealTokenPrompt();
+          return;
+        }
+        if (!res.ok) {
+          let body = null;
+          try { body = await res.json(); } catch {}
+          btn.disabled = false;
+          showToast(body && body.error ? body.error : "Claim failed (" + res.status + ")", false);
+          return;
+        }
+        markClaimed(btn);
+        showToast("Claimed! This site is here to stay.");
+      })
+      .catch(() => {
+        btn.disabled = false;
+        showToast("Network error — couldn't claim", false);
+      });
+  }
+
+  function markClaimed(btn) {
+    btn.disabled = true;
+    btn.classList.add("claimed");
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Claimed';
+    const exp = $("successExpiry");
+    if (exp) exp.textContent = "claimed — won't be cleaned up";
   }
 
   function relTimeFuture(iso) {

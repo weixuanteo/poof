@@ -234,6 +234,21 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .site-title .id { font-family: var(--mono); font-weight: 500; color: var(--ink-soft); font-size: 13px; }
+  .site-title .badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 8px;
+    background: var(--yellow);
+    color: var(--ink);
+    border: 2px solid var(--white);
+    border-radius: 999px;
+    box-shadow: 0 0 0 1.2px var(--outline);
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1.6;
+    vertical-align: 2px;
+    transform: rotate(-2deg);
+  }
   .site-sub {
     margin-top: 2px;
     color: var(--ink-soft);
@@ -268,6 +283,12 @@
   .icon-btn.confirm {
     width: auto; padding: 0 12px; font-weight: 800; font-size: 12.5px;
     color: var(--ink); border-color: var(--white); background: var(--coral);
+    box-shadow: 0 0 0 1.4px var(--outline), 0 2px 0 var(--shadow);
+  }
+  .icon-btn.claimed {
+    background: var(--yellow);
+    color: var(--ink);
+    border-color: var(--white);
     box-shadow: 0 0 0 1.4px var(--outline), 0 2px 0 var(--shadow);
   }
   .icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--peri); }
@@ -606,6 +627,7 @@
       const url = s.url || (ORIGIN + "/" + s.id + "/");
       const hasTitle = s.title && String(s.title).trim();
       const title = hasTitle ? s.title : s.id;
+      const claimed = !!s.claimed;
       const el = document.createElement("div");
       el.className = "card site";
       el.innerHTML =
@@ -615,17 +637,21 @@
             (hasTitle
               ? escapeHtml(title) + ' <span class="id">' + escapeHtml(s.id) + "</span>"
               : '<span class="id">' + escapeHtml(s.id) + "</span>") +
+            (claimed ? ' <span class="badge">claimed</span>' : "") +
           "</div>" +
           '<div class="site-sub">' +
             "<span>" + escapeHtml(relTime(s.createdAt)) + "</span>" +
             '<span class="dot">·</span><span>' + pluralize(s.files || 0, "file") + "</span>" +
             '<span class="dot">·</span><span>' + humanSize(s.bytes) + "</span>" +
-            (s.expiresAt ? '<span class="dot">·</span><span>expires ' + escapeHtml(relTimeFuture(s.expiresAt)) + "</span>" : "") +
+            (claimed
+              ? '<span class="dot">·</span><span>never expires</span>'
+              : (s.expiresAt ? '<span class="dot">·</span><span>expires ' + escapeHtml(relTimeFuture(s.expiresAt)) + "</span>" : "")) +
           "</div>" +
         "</div>" +
         '<div class="site-actions">' +
           '<a class="icon-btn" href="' + escapeHtml(url) + '" target="_blank" rel="noopener" title="Open" aria-label="Open site in new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>' +
           '<button class="icon-btn" title="Copy link" aria-label="Copy link" data-copy="' + escapeHtml(url) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>' +
+          '<button class="icon-btn' + (claimed ? " claimed" : "") + '" title="' + (claimed ? "Unclaim (expires again)" : "Claim (keep forever)") + '" aria-label="' + (claimed ? "Unclaim site" : "Claim site") + '" aria-pressed="' + claimed + '" data-claim="' + escapeHtml(s.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>' +
           '<button class="icon-btn danger" title="Delete" aria-label="Delete site" data-del="' + escapeHtml(s.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg></button>' +
         "</div>";
 
@@ -633,8 +659,39 @@
         const ok = await copyText(e.currentTarget.getAttribute("data-copy"));
         showToast(ok ? "Link copied!" : "Copy failed", ok);
       });
+      el.querySelector("[data-claim]").addEventListener("click", (e) => {
+        toggleClaim(s.id, claimed, e.currentTarget);
+      });
       wireDelete(el.querySelector("[data-del]"), s.id, el);
       sitesList.appendChild(el);
+    }
+  }
+
+  // claim keeps a site forever; unclaim puts it back on the 24h clock.
+  async function toggleClaim(id, claimed, btn) {
+    btn.disabled = true;
+    try {
+      const res = await fetch(ORIGIN + "/api/sites/" + encodeURIComponent(id) + "/claim", {
+        method: claimed ? "DELETE" : "POST",
+        headers: authHeaders(),
+      });
+      if (res.status === 401) {
+        pendingAction = () => toggleClaim(id, claimed, btn);
+        revealTokenPrompt();
+        showError((claimed ? "Unclaim" : "Claim") + " needs a token", "Enter your token above — it'll retry automatically.");
+        return;
+      }
+      if (!res.ok) {
+        let body = null; try { body = await res.json(); } catch {}
+        showToast(body && body.error ? body.error : "Couldn't " + (claimed ? "unclaim" : "claim") + " (server said " + res.status + ")", false);
+        return;
+      }
+      showToast(claimed ? "Unclaimed — back on the 24h clock" : "Claimed — this drop sticks around");
+      loadSites();
+    } catch {
+      showToast("Network error — couldn't " + (claimed ? "unclaim" : "claim"), false);
+    } finally {
+      btn.disabled = false;
     }
   }
 
